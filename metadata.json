@@ -1,0 +1,6 @@
+{
+  "name": "Meridian Commercial",
+  "description": "Corporate office rental marketplace connecting enterprise tenants, commercial landlords, and platform administrators with verified listings, inquiry tracking, and compliance document management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

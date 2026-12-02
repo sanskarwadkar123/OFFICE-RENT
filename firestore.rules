@@ -1,0 +1,489 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Primitives & Identity Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'sanskarwadkar123@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isActiveAccount() {
+      return isAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus == 'active'
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'companyName', 'role', 'accountStatus',
+          'isVerified', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'companyName', 'role', 'accountStatus',
+          'isVerified', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120 &&
+        data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 160 &&
+        data.role in ['corporate', 'landlord', 'admin'] &&
+        data.accountStatus in ['active', 'suspended'] &&
+        data.isVerified is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phone', 'businessAddress', 'registrationNumber', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('businessAddress' in data) || (data.businessAddress is string && data.businessAddress.size() <= 240)) &&
+        (!('registrationNumber' in data) || (data.registrationNumber is string && data.registrationNumber.size() <= 80)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidOfficeListing(data) {
+      return data.keys().hasAll([
+          'id', 'landlordId', 'landlordCompany', 'title', 'city', 'district',
+          'address', 'buildingClass', 'areaSqFt', 'capacity', 'monthlyRent',
+          'minLeaseMonths', 'description', 'amenities', 'imageUrls',
+          'availabilityStatus', 'approvalStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'landlordId', 'landlordCompany', 'title', 'city', 'district',
+          'address', 'buildingClass', 'areaSqFt', 'capacity', 'monthlyRent',
+          'minLeaseMonths', 'description', 'amenities', 'imageUrls',
+          'availabilityStatus', 'approvalStatus', 'approvalNotes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.landlordId) &&
+        data.landlordCompany is string && data.landlordCompany.size() >= 2 && data.landlordCompany.size() <= 160 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+        data.district is string && data.district.size() >= 2 && data.district.size() <= 80 &&
+        data.address is string && data.address.size() >= 5 && data.address.size() <= 200 &&
+        data.buildingClass in ['Class A+', 'Class A', 'Class B+', 'Campus'] &&
+        data.areaSqFt is number && data.areaSqFt >= 100 && data.areaSqFt <= 1000000 &&
+        data.capacity is number && data.capacity >= 1 && data.capacity <= 50000 &&
+        data.monthlyRent is number && data.monthlyRent >= 100 && data.monthlyRent <= 10000000 &&
+        data.minLeaseMonths is number && data.minLeaseMonths >= 1 && data.minLeaseMonths <= 240 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 2000 &&
+        data.amenities is list && data.amenities.size() >= 1 && data.amenities.size() <= 20 &&
+        data.amenities[0] is string && data.amenities[0].size() <= 80 &&
+        data.imageUrls is list && data.imageUrls.size() >= 1 && data.imageUrls.size() <= 8 &&
+        data.imageUrls[0] is string && data.imageUrls[0].size() <= 500 &&
+        data.availabilityStatus in ['available', 'reserved', 'leased', 'maintenance'] &&
+        data.approvalStatus in ['pending_review', 'approved', 'rejected', 'changes_requested'] &&
+        (!('approvalNotes' in data) || (data.approvalNotes is string && data.approvalNotes.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRentalInquiry(data) {
+      return data.keys().hasAll([
+          'id', 'officeId', 'officeTitle', 'officeCity', 'landlordId',
+          'corporateUserId', 'companyName', 'contactName', 'contactEmail',
+          'teamSize', 'moveInDate', 'leaseMonths', 'monthlyRentSnapshot',
+          'message', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'officeId', 'officeTitle', 'officeCity', 'landlordId',
+          'corporateUserId', 'companyName', 'contactName', 'contactEmail',
+          'teamSize', 'moveInDate', 'leaseMonths', 'monthlyRentSnapshot',
+          'message', 'status', 'landlordNote', 'adminNote',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.officeId) &&
+        data.officeTitle is string && data.officeTitle.size() >= 2 && data.officeTitle.size() <= 140 &&
+        data.officeCity is string && data.officeCity.size() >= 2 && data.officeCity.size() <= 80 &&
+        isValidId(data.landlordId) &&
+        isValidId(data.corporateUserId) &&
+        data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 160 &&
+        data.contactName is string && data.contactName.size() >= 2 && data.contactName.size() <= 120 &&
+        data.contactEmail is string && data.contactEmail.size() >= 3 && data.contactEmail.size() <= 200 &&
+        data.teamSize is number && data.teamSize >= 1 && data.teamSize <= 50000 &&
+        data.moveInDate is string && data.moveInDate.size() >= 8 && data.moveInDate.size() <= 20 &&
+        data.leaseMonths is number && data.leaseMonths >= 1 && data.leaseMonths <= 240 &&
+        data.monthlyRentSnapshot is number && data.monthlyRentSnapshot >= 100 && data.monthlyRentSnapshot <= 10000000 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 1500 &&
+        data.status in ['submitted', 'under_review', 'tour_scheduled', 'approved', 'declined', 'withdrawn'] &&
+        (!('landlordNote' in data) || (data.landlordNote is string && data.landlordNote.size() <= 600)) &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 600)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidComplianceDocument(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'ownerRole', 'organizationName', 'title',
+          'category', 'fileName', 'mimeType', 'fileSizeBytes', 'checksum',
+          'status', 'uploadedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'ownerRole', 'organizationName', 'propertyId',
+          'propertyTitle', 'title', 'category', 'fileName', 'mimeType',
+          'fileSizeBytes', 'checksum', 'referenceNumber', 'status',
+          'reviewNotes', 'reviewedBy', 'uploadedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerRole in ['corporate', 'landlord', 'admin'] &&
+        data.organizationName is string && data.organizationName.size() >= 2 && data.organizationName.size() <= 160 &&
+        (!('propertyId' in data) || (data.propertyId is string && data.propertyId.size() <= 128)) &&
+        (!('propertyTitle' in data) || (data.propertyTitle is string && data.propertyTitle.size() <= 140)) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 80 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
+        data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 120 &&
+        data.fileSizeBytes is number && data.fileSizeBytes >= 1 && data.fileSizeBytes <= 104857600 &&
+        data.checksum is string && data.checksum.size() >= 8 && data.checksum.size() <= 128 &&
+        (!('referenceNumber' in data) || (data.referenceNumber is string && data.referenceNumber.size() <= 80)) &&
+        data.status in ['pending', 'verified', 'rejected'] &&
+        (!('reviewNotes' in data) || (data.reviewNotes is string && data.reviewNotes.size() <= 500)) &&
+        (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 160)) &&
+        data.uploadedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll([
+          'id', 'actorId', 'actorName', 'actorRole', 'actionType',
+          'targetType', 'targetId', 'summary', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'actorId', 'actorName', 'actorRole', 'actionType',
+          'targetType', 'targetId', 'summary', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.actorId) &&
+        data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120 &&
+        data.actorRole in ['corporate', 'landlord', 'admin'] &&
+        data.actionType is string && data.actionType.size() >= 2 && data.actionType.size() <= 60 &&
+        data.targetType in ['office', 'inquiry', 'document', 'user'] &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        data.summary is string && data.summary.size() >= 3 && data.summary.size() <= 300 &&
+        data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Match Blocks
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().role in ['corporate', 'landlord'] &&
+            incoming().accountStatus == 'active' &&
+            incoming().isVerified == false
+          )
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().accountStatus == existing().accountStatus &&
+            incoming().isVerified == existing().isVerified &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'companyName', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/info {
+        allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidUserPrivateInfo(incoming()) &&
+          incoming().uid == userId &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidUserPrivateInfo(incoming()) &&
+          incoming().uid == existing().uid &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'businessAddress', 'registrationNumber', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isAdmin();
+      }
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(adminId) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().uid == adminId &&
+        incoming().grantedAt == request.time &&
+        isAdmin();
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    match /offices/{officeId} {
+      allow get: if isValidId(officeId) && (
+        existing().approvalStatus == 'approved' ||
+        (isVerifiedUser() && existing().landlordId == request.auth.uid) ||
+        isAdmin()
+      );
+
+      allow list: if existing().approvalStatus == 'approved' ||
+        (isVerifiedUser() && existing().landlordId == request.auth.uid) ||
+        isBootstrappedAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(officeId) &&
+        isValidOfficeListing(incoming()) &&
+        incoming().id == officeId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().landlordId == request.auth.uid &&
+            incoming().approvalStatus == 'pending_review' &&
+            exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'landlord' &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus == 'active'
+          )
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(officeId) &&
+        isValidOfficeListing(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().landlordId == existing().landlordId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isActiveAccount() &&
+            existing().landlordId == request.auth.uid &&
+            existing().approvalStatus == 'approved' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['availabilityStatus', 'updatedAt'])
+          ) ||
+          (
+            isActiveAccount() &&
+            existing().landlordId == request.auth.uid &&
+            incoming().approvalStatus == 'pending_review' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'landlordCompany', 'title', 'city', 'district', 'address',
+              'buildingClass', 'areaSqFt', 'capacity', 'monthlyRent',
+              'minLeaseMonths', 'description', 'amenities', 'imageUrls',
+              'availabilityStatus', 'approvalStatus', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(officeId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().landlordId == request.auth.uid)
+      );
+    }
+
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isVerifiedUser() && (
+        existing().corporateUserId == request.auth.uid ||
+        existing().landlordId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isVerifiedUser() && (
+        existing().corporateUserId == request.auth.uid ||
+        existing().landlordId == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(inquiryId) &&
+        isValidRentalInquiry(incoming()) &&
+        incoming().id == inquiryId &&
+        incoming().corporateUserId == request.auth.uid &&
+        incoming().status == 'submitted' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isActiveAccount() &&
+        exists(/databases/$(database)/documents/offices/$(incoming().officeId)) &&
+        get(/databases/$(database)/documents/offices/$(incoming().officeId)).data.approvalStatus == 'approved' &&
+        get(/databases/$(database)/documents/offices/$(incoming().officeId)).data.landlordId == incoming().landlordId;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(inquiryId) &&
+        isValidRentalInquiry(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().officeId == existing().officeId &&
+        incoming().landlordId == existing().landlordId &&
+        incoming().corporateUserId == existing().corporateUserId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isActiveAccount() &&
+            existing().corporateUserId == request.auth.uid &&
+            existing().status in ['submitted', 'under_review', 'tour_scheduled'] &&
+            incoming().status == 'withdrawn' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            isActiveAccount() &&
+            existing().landlordId == request.auth.uid &&
+            existing().status in ['submitted', 'under_review', 'tour_scheduled'] &&
+            incoming().status in ['under_review', 'tour_scheduled', 'approved', 'declined'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'landlordNote', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    match /documents/{documentId} {
+      allow get: if isValidId(documentId) && isVerifiedUser() && (
+        existing().ownerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isVerifiedUser() && (
+        existing().ownerId == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(documentId) &&
+        isValidComplianceDocument(incoming()) &&
+        incoming().id == documentId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().uploadedAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isActiveAccount() &&
+        (isAdmin() || incoming().status == 'pending');
+
+      allow update: if isVerifiedUser() &&
+        isValidId(documentId) &&
+        isValidComplianceDocument(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().ownerRole == existing().ownerRole &&
+        incoming().uploadedAt == existing().uploadedAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isActiveAccount() &&
+            existing().ownerId == request.auth.uid &&
+            existing().status != 'verified' &&
+            incoming().status == 'pending' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'organizationName', 'propertyId', 'propertyTitle', 'title',
+              'category', 'fileName', 'mimeType', 'fileSizeBytes', 'checksum',
+              'referenceNumber', 'status', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(documentId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().ownerId == request.auth.uid && existing().status != 'verified')
+      );
+    }
+
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isVerifiedUser() && (
+        existing().actorId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isVerifiedUser() && (
+        existing().actorId == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(logId) &&
+        isValidActivityLog(incoming()) &&
+        incoming().id == logId &&
+        incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

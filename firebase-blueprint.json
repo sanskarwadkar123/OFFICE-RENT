@@ -1,0 +1,535 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Workspace identity and role metadata for corporate tenants and landlords.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["corporate", "landlord", "admin"]
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["active", "suspended"]
+        },
+        "isVerified": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "companyName",
+        "role",
+        "accountStatus",
+        "isVerified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII contact and corporate registration record for a user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "businessAddress": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "registrationNumber": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator grant document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "OfficeListing": {
+      "title": "OfficeListing",
+      "description": "Commercial office space available for corporate leasing.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "landlordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "landlordCompany": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "address": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 200
+        },
+        "buildingClass": {
+          "type": "string",
+          "enum": ["Class A+", "Class A", "Class B+", "Campus"]
+        },
+        "areaSqFt": {
+          "type": "number"
+        },
+        "capacity": {
+          "type": "number"
+        },
+        "monthlyRent": {
+          "type": "number"
+        },
+        "minLeaseMonths": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "amenities": {
+          "type": "array"
+        },
+        "imageUrls": {
+          "type": "array"
+        },
+        "availabilityStatus": {
+          "type": "string",
+          "enum": ["available", "reserved", "leased", "maintenance"]
+        },
+        "approvalStatus": {
+          "type": "string",
+          "enum": ["pending_review", "approved", "rejected", "changes_requested"]
+        },
+        "approvalNotes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "landlordId",
+        "landlordCompany",
+        "title",
+        "city",
+        "district",
+        "address",
+        "buildingClass",
+        "areaSqFt",
+        "capacity",
+        "monthlyRent",
+        "minLeaseMonths",
+        "description",
+        "amenities",
+        "imageUrls",
+        "availabilityStatus",
+        "approvalStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RentalInquiry": {
+      "title": "RentalInquiry",
+      "description": "Corporate rental application or tour inquiry submitted for an office space.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "officeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "officeTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "officeCity": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "landlordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "corporateUserId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "contactName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "contactEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "teamSize": {
+          "type": "number"
+        },
+        "moveInDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "leaseMonths": {
+          "type": "number"
+        },
+        "monthlyRentSnapshot": {
+          "type": "number"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["submitted", "under_review", "tour_scheduled", "approved", "declined", "withdrawn"]
+        },
+        "landlordNote": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "officeId",
+        "officeTitle",
+        "officeCity",
+        "landlordId",
+        "corporateUserId",
+        "companyName",
+        "contactName",
+        "contactEmail",
+        "teamSize",
+        "moveInDate",
+        "leaseMonths",
+        "monthlyRentSnapshot",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ComplianceDocument": {
+      "title": "ComplianceDocument",
+      "description": "Metadata and verification state for corporate or landlord compliance documents.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerRole": {
+          "type": "string",
+          "enum": ["corporate", "landlord", "admin"]
+        },
+        "organizationName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "propertyId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "propertyTitle": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "fileSizeBytes": {
+          "type": "number"
+        },
+        "checksum": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "referenceNumber": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "verified", "rejected"]
+        },
+        "reviewNotes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "uploadedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "ownerRole",
+        "organizationName",
+        "title",
+        "category",
+        "fileName",
+        "mimeType",
+        "fileSizeBytes",
+        "checksum",
+        "status",
+        "uploadedAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable audit trail of marketplace actions.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": ["corporate", "landlord", "admin"]
+        },
+        "actionType": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["office", "inquiry", "document", "user"]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "actorId",
+        "actorName",
+        "actorRole",
+        "actionType",
+        "targetType",
+        "targetId",
+        "summary",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User workspace profile containing non-PII role and status fields."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII document storing email, phone, address, and registration ID."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted administrator registry."
+    },
+    "/offices/{officeId}": {
+      "schema": { "$ref": "#/entities/OfficeListing" },
+      "description": "Corporate office listings managed by landlords and moderated by admins."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/RentalInquiry" },
+      "description": "Corporate rental inquiries and booking applications."
+    },
+    "/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/ComplianceDocument" },
+      "description": "Corporate and landlord compliance documents awaiting or holding verification."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Immutable platform activity log."
+    }
+  }
+}
